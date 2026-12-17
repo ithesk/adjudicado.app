@@ -33,11 +33,14 @@ export function armarAgenda(
   oportunidades: Oportunidad[],
   enApp: Map<string, { estado: string }>,
   ahora: Date,
+  reloj = false,
 ): FilaAgenda[] {
   return oportunidades
     .filter((o) => {
       if (!o.cierre || new Date(o.cierre).getTime() <= ahora.getTime()) return false;
-      if (o.dias_restantes == null || o.dias_restantes > DIAS_AGENDA) return false;
+      // En el reloj se consultan hoy y los trece días siguientes, incluidos los fines de semana.
+      if (o.dias_restantes == null || o.dias_restantes > (reloj ? 13 : DIAS_AGENDA)) return false;
+      if (reloj) return enApp.has(o.codigo) || (o.bloqueados.length === 0 && o.nivel !== "explorar");
       if (enApp.has(o.codigo)) return true;
       if (o.bloqueados.length > 0 || esExcepcion(o.codigo)) return false;
       // «licenci» también casa con «licenciatura».
@@ -45,6 +48,7 @@ export function armarAgenda(
       return o.nivel === "alta" || (o.nivel === "media" && o.coincidencias.some((c) => PALABRAS_LICENCIAS.includes(c)));
     })
     .map((o) => ({
+      ...(reloj ? { excepcion: esExcepcion(o.codigo) } : {}),
       codigo: o.codigo,
       institucion: o.institucion,
       titulo: o.titulo.trim(),
