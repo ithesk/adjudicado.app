@@ -13,11 +13,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const conexion = await resolverClavePanel(token);
   if (!conexion) return NextResponse.json({ error: "Clave no válida o revocada." }, { status: 401 });
 
+  const reloj = req.nextUrl.searchParams.get("vista") === "reloj";
   const ctx = contexto(conexion.orgId, null);
   const [{ procesos, frescura }, caps] = await Promise.all([listarAbiertos(), capacidades(ctx)]);
   const oportunidades = radar(procesos, { socios: caps.socios, bloqueados: caps.bloqueados });
@@ -27,7 +28,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   return NextResponse.json(
     {
       generado: ahora.toISOString(),
-      agenda: armarAgenda(oportunidades, enApp, ahora),
+      agenda: armarAgenda(oportunidades, enApp, ahora, reloj),
+      ...(reloj ? { dias: 14 } : {}),
       avisos: frescura.avisos,
     },
     { headers: { "Cache-Control": "no-store" } },

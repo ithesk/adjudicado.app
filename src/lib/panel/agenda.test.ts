@@ -44,3 +44,17 @@ describe("armarAgenda", () => {
     expect(r).toEqual([]);
   });
 });
+
+it("el reloj incluye la semana siguiente y conserva el filtro original del Kindle", () => {
+  const filas = [
+    op("LUNES", "2026-11-23T10:00:00-04:00", { coincidencias: ["ups"] }),
+    op("CNE-CCC-PEPU-2026-0011", "2026-11-23T11:00:00-04:00"),
+    op("FINAL", "2026-12-05T14:00:00-04:00", { dias_restantes: 13 }),
+    op("LEJOS", "2026-12-06T10:00:00-04:00", { dias_restantes: 14 }),
+    op("BLOQ", "2026-11-23T15:00:00-04:00", { bloqueados: ["x"] }),
+  ];
+  expect(armarAgenda(filas, new Map(), ahora)).toEqual([]);
+  const reloj = armarAgenda(filas, new Map(), ahora, true);
+  expect(reloj.map(f => f.codigo)).toEqual(["LUNES", "CNE-CCC-PEPU-2026-0011", "FINAL"]);
+  expect(reloj[1]).toMatchObject({ excepcion: true });
+});
