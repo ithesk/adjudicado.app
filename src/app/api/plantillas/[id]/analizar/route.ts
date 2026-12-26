@@ -1,6 +1,7 @@
 // GET /api/plantillas/{id}/analizar — párrafos + huecos detectados del .docx
 // original: el insumo del editor de arrastrar variables.
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { NextResponse } from "next/server";
 import { getMiembro } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
@@ -23,8 +24,7 @@ export async function GET(
   if (!plantilla) return NextResponse.json({ error: "No encontrada." }, { status: 404 });
 
   const supabase = await createClient();
-  const { data: archivo } = await supabase.storage
-    .from("documentos")
+  const { data: archivo } = await almacenPrivado(supabase, "documentos")
     .download(plantilla.archivo_original);
   if (!archivo) return NextResponse.json({ error: "No se pudo leer el archivo." }, { status: 500 });
 

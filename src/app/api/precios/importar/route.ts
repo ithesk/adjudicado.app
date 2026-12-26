@@ -1,3 +1,4 @@
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { NextResponse } from "next/server";
 import { getMiembro } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -57,8 +58,7 @@ export async function POST(req: Request) {
 
   const supabase = await createClient();
 
-  const { data: descarga, error: errDescarga } = await supabase.storage
-    .from("documentos")
+  const { data: descarga, error: errDescarga } = await almacenPrivado(supabase, "documentos")
     .download(ruta);
   if (errDescarga || !descarga) {
     return NextResponse.json(
@@ -162,7 +162,7 @@ export async function POST(req: Request) {
   // El Excel ya se volcó a la base: el archivo temporal no aporta nada y
   // sí engordaría el almacenamiento para siempre. Se borra aquí, y si falla
   // no se rompe la importación (ya está hecha) — solo queda anotado.
-  const { error: errBorrado } = await supabase.storage.from("documentos").remove([ruta]);
+  const { error: errBorrado } = await almacenPrivado(supabase, "documentos").remove([ruta]);
   if (errBorrado) {
     console.error("importar: no se pudo borrar el temporal", ruta, errBorrado.message);
   }

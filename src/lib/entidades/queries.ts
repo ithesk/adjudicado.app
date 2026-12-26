@@ -3,6 +3,7 @@
 // lo relacionado (órdenes y procesos) y su bitácora de movimientos.
 // Lecturas con orgActivaLigera (la RLS es la frontera real de seguridad).
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { createClient } from "@/lib/supabase/server";
 import { orgActivaLigera } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
@@ -78,8 +79,7 @@ async function urlFirmada(
   path: string | null,
 ): Promise<string | null> {
   if (!path) return null;
-  const { data } = await supabase.storage
-    .from("documentos")
+  const { data } = await almacenPrivado(supabase, "documentos")
     .createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
 }

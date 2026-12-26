@@ -1,16 +1,7 @@
 "use client";
 
-// Subida a Supabase Storage QUE REPORTA AVANCE.
-//
-// El SDK de Supabase no expone progreso: su `.upload()` usa fetch, que no
-// permite observar los bytes enviados. Por eso aquí se habla con la API de
-// Storage por XMLHttpRequest, que sí tiene `upload.onprogress`.
-//
-// Es el único sitio del sistema donde el avance es un HECHO medible —
-// bytes enviados sobre bytes totales—, y por eso es el único que enseña un
-// porcentaje de verdad. Todo lo demás (el trabajo del servidor) usa barra
-// indeterminada: inventar un número sería peor que no dar ninguno.
-
+// La carga directa por XMLHttpRequest permite informar del progreso real.
+import { prepararSubida } from "@/lib/actions/storage";
 import { createClient } from "@/lib/supabase/client";
 
 export async function subirConProgreso(
@@ -19,6 +10,9 @@ export async function subirConProgreso(
   archivo: File,
   onProgreso: (porcentaje: number) => void,
 ): Promise<{ error: string | null }> {
+  const tipo = archivo.type || "application/octet-stream";
+  if (bucket !== "documentos") return { error: "Destino no permitido." };
+  const firmada = await prepararSubida(ruta, archivo.size, tipo);
   const supabase = createClient();
   const {
     data: { session },
@@ -29,13 +23,14 @@ export async function subirConProgreso(
 
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", url, true);
-    xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
-    xhr.setRequestHeader("apikey", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-    xhr.setRequestHeader(
-      "Content-Type",
-      archivo.type || "application/octet-stream",
-    );
+    xhr.open(firmada ? "PUT" : "POST", firmada || url, true);
+    if (firmada) {
+      xhr.setRequestHeader("If-None-Match", "*");
+    } else {
+      xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
+      xhr.setRequestHeader("apikey", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+    }
+    xhr.setRequestHeader("Content-Type", tipo);
 
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgreso((e.loaded / e.total) * 100);

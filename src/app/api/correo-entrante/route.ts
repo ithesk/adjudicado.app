@@ -1,3 +1,4 @@
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -253,8 +254,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         adjunto.content_type ?? "application/octet-stream";
 
       // Subir al bucket "documentos".
-      const { error: errUpload } = await supabase.storage
-        .from("documentos")
+      const { error: errUpload } = await almacenPrivado(supabase, "documentos", orgId)
         .upload(storagePath, bytes, { contentType });
 
       if (errUpload) {

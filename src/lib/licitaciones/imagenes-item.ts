@@ -6,6 +6,7 @@
 // listando esa carpeta (una llamada por proceso). Reemplazar = borrar la
 // anterior (puede tener otra extensión) y subir la nueva.
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatoRealDeImagen } from "./generador";
 
@@ -29,7 +30,7 @@ export async function listarImagenesItems(
   procesoId: string,
 ): Promise<Map<string, ImagenItem>> {
   const carpeta = carpetaImagenes(orgId, procesoId);
-  const { data } = await supabase.storage.from(BUCKET).list(carpeta, { limit: 500 });
+  const { data } = await almacenPrivado(supabase, BUCKET, orgId).list(carpeta, { limit: 500 });
   const mapa = new Map<string, ImagenItem>();
   for (const f of data ?? []) {
     const m = f.name.match(/^([0-9a-f-]{36})\.(png|jpeg|webp)$/);
@@ -47,8 +48,7 @@ export async function urlsImagenesItems(
   const mapa = await listarImagenesItems(supabase, orgId, procesoId);
   if (mapa.size === 0) return {};
   const ids = [...mapa.keys()];
-  const { data } = await supabase.storage
-    .from(BUCKET)
+  const { data } = await almacenPrivado(supabase, BUCKET, orgId)
     .createSignedUrls(ids.map((id) => mapa.get(id)!.ruta), 3600);
   const urls: Record<string, string> = {};
   (data ?? []).forEach((d, i) => {
@@ -72,8 +72,7 @@ export async function guardarImagenItem(
   }
   const error = await quitarImagenItem(supabase, orgId, procesoId, itemId);
   if (error) return error;
-  const { error: errSubida } = await supabase.storage
-    .from(BUCKET)
+  const { error: errSubida } = await almacenPrivado(supabase, BUCKET, orgId)
     .upload(`${carpetaImagenes(orgId, procesoId)}/${itemId}.${formato}`, bytes, {
       contentType: `image/${formato}`,
       upsert: true,
@@ -88,8 +87,7 @@ export async function quitarImagenItem(
   itemId: string,
 ): Promise<string | null> {
   const carpeta = carpetaImagenes(orgId, procesoId);
-  const { error } = await supabase.storage
-    .from(BUCKET)
+  const { error } = await almacenPrivado(supabase, BUCKET, orgId)
     .remove(PERMITIDOS.map((ext) => `${carpeta}/${itemId}.${ext}`));
   return error ? `No se pudo quitar la imagen: ${error.message}` : null;
 }
@@ -108,7 +106,7 @@ export async function descargarImagenesItems(
     items.map(async (it) => {
       const img = mapa.get(it.id);
       if (!img) return;
-      const { data } = await supabase.storage.from(BUCKET).download(img.ruta);
+      const { data } = await almacenPrivado(supabase, BUCKET, orgId).download(img.ruta);
       if (!data) return;
       porNumero.set(it.numero, Buffer.from(await data.arrayBuffer()));
       huella.push(`${it.numero}:${img.ruta}:${img.actualizada}`);

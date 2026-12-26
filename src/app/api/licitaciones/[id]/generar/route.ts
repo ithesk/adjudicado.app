@@ -13,6 +13,7 @@
 // hash (idempotencia: mismo expediente → mismo paquete), el ZIP se guarda en
 // storage, y los requisitos generados quedan con su archivo y en "listo".
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { createHash } from "node:crypto";
 import { NextResponse, after } from "next/server";
 import { getMiembro, getUser } from "@/lib/auth";
@@ -321,15 +322,13 @@ export async function GET(
     ...(["firma", "sello", "logo"] as const).map(async (tipo) => {
       const doc = (docsImagen ?? []).find((d) => d.tipo === tipo);
       if (!doc) return;
-      const { data: archivo } = await supabase.storage
-        .from("documentos")
+      const { data: archivo } = await almacenPrivado(supabase, "documentos")
         .download(doc.archivo_url);
       if (archivo) imagenes[tipo] = Buffer.from(await archivo.arrayBuffer());
     }),
     (async () => {
       if (!instLogo?.logo_url) return;
-      const { data: archivo } = await supabase.storage
-        .from("documentos")
+      const { data: archivo } = await almacenPrivado(supabase, "documentos")
         .download(instLogo.logo_url);
       if (archivo) imagenes.logo_institucion = Buffer.from(await archivo.arrayBuffer());
     })(),
@@ -389,8 +388,7 @@ export async function GET(
     }
     if (!plantilla)
       return generarDocumento(codigo, canonico, imagenes, { adjudicados, ...conFecha });
-    const { data: tpl } = await supabase.storage
-      .from("documentos")
+    const { data: tpl } = await almacenPrivado(supabase, "documentos")
       .download(plantilla.archivo_tpl ?? plantilla.archivo_original);
     if (!tpl) {
       throw new Error(`No se pudo leer la plantilla ${plantilla.nombre} (${codigo}).`);
@@ -431,8 +429,7 @@ export async function GET(
       after(async () => {
         try {
           const rutaDoc = `${base}/${archivo}`;
-          const { error: errSubida } = await supabase.storage
-            .from("documentos")
+          const { error: errSubida } = await almacenPrivado(supabase, "documentos")
             .upload(rutaDoc, buffer, { contentType, upsert: true });
           if (!errSubida) {
             await supabase
@@ -534,8 +531,7 @@ export async function GET(
       .limit(1)
       .maybeSingle();
     if (previo?.storage_path) {
-      const { data: zipPrevio } = await supabase.storage
-        .from("documentos")
+      const { data: zipPrevio } = await almacenPrivado(supabase, "documentos")
         .download(previo.storage_path);
       if (zipPrevio) {
         const nombre = previo.storage_path.split("/").pop() ?? "paquete.zip";
@@ -607,7 +603,7 @@ export async function GET(
       if (generadoPorCodigo.has(q.codigo)) return;
       const ruta = q.storage_path ?? rutaDeEmpresa(q.codigo, cobertura);
       if (!ruta) return;
-      const { data: adj } = await supabase.storage.from("documentos").download(ruta);
+      const { data: adj } = await almacenPrivado(supabase, "documentos").download(ruta);
       if (!adj) return;
       let buffer: Buffer = Buffer.from(await adj.arrayBuffer());
       let ext = ruta.match(/\.[a-z0-9]+$/i)?.[0]?.toLowerCase() ?? "";
@@ -757,16 +753,14 @@ export async function GET(
   after(async () => {
     try {
       await Promise.all([
-        supabase.storage
-          .from("documentos")
+        almacenPrivado(supabase, "documentos")
           .upload(`${base}/${zipNombre}`, zipFinal, {
             contentType: "application/zip",
             upsert: true,
           }),
         ...archivos.map(async (doc) => {
           const rutaDoc = `${base}/${doc.archivo}`;
-          const { error: errSubida } = await supabase.storage
-            .from("documentos")
+          const { error: errSubida } = await almacenPrivado(supabase, "documentos")
             .upload(rutaDoc, doc.buffer, {
               contentType: doc.contentType,
               upsert: true,

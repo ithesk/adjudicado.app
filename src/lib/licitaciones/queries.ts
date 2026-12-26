@@ -10,6 +10,7 @@
 // viaje a Supabase Auth que antes nos ahorrábamos: se paga a propósito, porque
 // insertar con la empresa equivocada no fallaba de forma entendible.
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -1039,8 +1040,7 @@ export async function subirArchivoRequisito(
   const ext = (archivo.name.split(".").pop() || "bin").toLowerCase();
   const path = `${miembro.org_id}/licitaciones/${req.proceso_id}/${randomUUID()}.${ext}`;
   const bytes = new Uint8Array(await archivo.arrayBuffer());
-  const { error: errSubida } = await supabase.storage
-    .from("documentos")
+  const { error: errSubida } = await almacenPrivado(supabase, "documentos")
     .upload(path, bytes, {
       contentType: archivo.type || "application/octet-stream",
     });
@@ -1052,7 +1052,7 @@ export async function subirArchivoRequisito(
     .eq("id", requisitoId)
     .eq("org_id", miembro.org_id);
   if (error) {
-    await supabase.storage.from("documentos").remove([path]);
+    await almacenPrivado(supabase, "documentos").remove([path]);
     return `No se pudo guardar: ${error.message}`;
   }
   return null;
@@ -1079,7 +1079,7 @@ export async function registrarArchivoRequisito(
     .eq("id", requisitoId)
     .eq("org_id", miembro.org_id);
   if (error) {
-    await supabase.storage.from("documentos").remove([ruta]);
+    await almacenPrivado(supabase, "documentos").remove([ruta]);
     return `No se pudo guardar: ${error.message}`;
   }
   return null;
