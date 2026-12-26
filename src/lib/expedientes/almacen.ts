@@ -4,6 +4,7 @@
 // pública de la DGCP: la caché es común a todas las organizaciones y solo la
 // toca el servidor (service_role).
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AnalisisExpediente } from "./analisis";
 
@@ -84,27 +85,25 @@ const ruta = (codigo: string, sha1: string, ext: "bin" | "json") =>
   `${codigo.replace(/[^\w.-]+/g, "_")}/${sha1}.${ext}`;
 
 export async function subirBinario(sb: SupabaseClient, codigo: string, sha1: string, bytes: Uint8Array) {
-  const { error } = await sb.storage
-    .from(BUCKET)
+  const { error } = await almacenPrivado(sb, BUCKET)
     .upload(ruta(codigo, sha1, "bin"), bytes, { upsert: true, contentType: "application/octet-stream" });
   if (error) throw new Error(`No se pudo guardar un archivo del expediente: ${error.message}`);
 }
 
 export async function bajarBinario(sb: SupabaseClient, codigo: string, sha1: string): Promise<Uint8Array> {
-  const { data, error } = await sb.storage.from(BUCKET).download(ruta(codigo, sha1, "bin"));
+  const { data, error } = await almacenPrivado(sb, BUCKET).download(ruta(codigo, sha1, "bin"));
   if (error || !data) throw new Error(`No se pudo leer un archivo del expediente: ${error?.message ?? "vacío"}`);
   return new Uint8Array(await data.arrayBuffer());
 }
 
 export async function subirTexto(sb: SupabaseClient, codigo: string, sha1: string, paginas: string[]) {
-  const { error } = await sb.storage
-    .from(BUCKET)
+  const { error } = await almacenPrivado(sb, BUCKET)
     .upload(ruta(codigo, sha1, "json"), JSON.stringify({ paginas }), { upsert: true, contentType: "application/json" });
   if (error) throw new Error(`No se pudo guardar el texto de un archivo: ${error.message}`);
 }
 
 export async function bajarTexto(sb: SupabaseClient, codigo: string, sha1: string): Promise<string[]> {
-  const { data, error } = await sb.storage.from(BUCKET).download(ruta(codigo, sha1, "json"));
+  const { data, error } = await almacenPrivado(sb, BUCKET).download(ruta(codigo, sha1, "json"));
   if (error || !data) throw new Error(`No se pudo leer el texto de un archivo: ${error?.message ?? "vacío"}`);
   return (JSON.parse(await data.text()) as { paginas: string[] }).paginas;
 }

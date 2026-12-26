@@ -1,3 +1,4 @@
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getMiembro } from "@/lib/auth";
@@ -34,8 +35,7 @@ export async function POST(req: Request) {
   // Sube el PDF a Storage bajo {org_id}/inbox/...
   const supabase = await createClient();
   const path = `${miembro.org_id}/inbox/${randomUUID()}.pdf`;
-  const { error: upErr } = await supabase.storage
-    .from("ordenes-oc")
+  const { error: upErr } = await almacenPrivado(supabase, "ordenes-oc")
     .upload(path, bytes, { contentType: "application/pdf", upsert: false });
   if (upErr) {
     return NextResponse.json(

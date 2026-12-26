@@ -4,6 +4,7 @@
 // Es el MISMO catálogo que enlazan las órdenes (al llegar la OC) y las
 // licitaciones (al crear el proceso): una entidad, una fila.
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getMiembro, getUser } from "@/lib/auth";
@@ -179,8 +180,7 @@ export async function subirLogoEntidadAction(
 
   const supabase = await createClient();
   const path = `${miembro.org_id}/entidades/${id}/logo${ext}`;
-  const { error: errSubida } = await supabase.storage
-    .from("documentos")
+  const { error: errSubida } = await almacenPrivado(supabase, "documentos")
     .upload(path, new Uint8Array(await archivo.arrayBuffer()), {
       contentType: archivo.type || "image/png",
       upsert: true,

@@ -1,5 +1,6 @@
 "use server";
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -49,8 +50,7 @@ export async function subirDocEmpresa(
   const path = `${miembro.org_id}/empresa/${randomUUID()}.${ext}`;
   const bytes = new Uint8Array(await archivo.arrayBuffer());
 
-  const { error: errSubida } = await supabase.storage
-    .from("documentos")
+  const { error: errSubida } = await almacenPrivado(supabase, "documentos")
     .upload(path, bytes, {
       contentType: archivo.type || "application/octet-stream",
     });
@@ -67,7 +67,7 @@ export async function subirDocEmpresa(
   });
   if (error) {
     // No dejar el archivo huérfano en Storage si la fila no entró.
-    await supabase.storage.from("documentos").remove([path]);
+    await almacenPrivado(supabase, "documentos").remove([path]);
     return `No se pudo guardar: ${error.message}`;
   }
 
@@ -120,7 +120,7 @@ export async function eliminarDocEmpresa(id: string): Promise<string | null> {
   if (error) return `No se pudo eliminar: ${error.message}`;
 
   if (doc?.archivo_url) {
-    await supabase.storage.from("documentos").remove([doc.archivo_url]);
+    await almacenPrivado(supabase, "documentos").remove([doc.archivo_url]);
   }
 
   refrescar();

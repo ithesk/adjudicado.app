@@ -11,6 +11,7 @@
 // Cada entregable queda guardado en el requisito del proceso (listo, con su
 // archivo) y se devuelve un enlace temporal para revisarlo en el chat.
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { construirCanonico, listarFirmantes, perfilEmpresa, type Acceso } from "./queries";
 import type { ProcesoCanonico } from "./contrato";
 import type { ImagenesFirma } from "./generador";
@@ -42,7 +43,7 @@ async function imagenesEmpresa(a: Acceso): Promise<ImagenesFirma> {
     (["firma", "sello", "logo"] as const).map(async (tipo) => {
       const doc = (data ?? []).find((d) => d.tipo === tipo);
       if (!doc) return;
-      const { data: archivo } = await a.supabase.storage.from(BUCKET).download(doc.archivo_url);
+      const { data: archivo } = await almacenPrivado(a.supabase, BUCKET, a.orgId).download(doc.archivo_url);
       if (archivo) imagenes[tipo] = Buffer.from(await archivo.arrayBuffer());
     }),
   );
@@ -60,7 +61,7 @@ function slug(texto: string): string {
 }
 
 async function enlace(a: Acceso, ruta: string): Promise<string | null> {
-  const { data } = await a.supabase.storage.from(BUCKET).createSignedUrl(ruta, DIAS_ENLACE * 86_400);
+  const { data } = await almacenPrivado(a.supabase, BUCKET, a.orgId).createSignedUrl(ruta, DIAS_ENLACE * 86_400);
   return data?.signedUrl ?? null;
 }
 
@@ -74,8 +75,7 @@ async function guardarEnRequisito(
   origen: "generado" | null,
 ): Promise<{ ruta: string; url: string | null; requisito_creado: boolean }> {
   const ruta = `${a.orgId}/licitaciones/${procesoId}/entregables/${archivo}`;
-  const { error: errSubida } = await a.supabase.storage
-    .from(BUCKET)
+  const { error: errSubida } = await almacenPrivado(a.supabase, BUCKET, a.orgId)
     .upload(ruta, pdf, { contentType: "application/pdf", upsert: true });
   if (errSubida) throw new Error(`No se pudo guardar el PDF: ${errSubida.message}`);
 

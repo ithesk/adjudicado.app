@@ -8,6 +8,17 @@ se hizo, qué quedó pendiente y las decisiones no obvias (las obvias ya están 
 
 ---
 
+## 26 de diciembre de 2026 · Archivos privados en Amazon S3
+
+El servidor utiliza S3 al configurar ADJ_S3_BUCKET, ADJ_S3_ID y ADJ_S3_SECRET. Las tres variables son privadas. Los entornos sin depósito conservan Supabase. Las credenciales de la aplicación solo deben tener acceso a los archivos de trabajo. Los respaldos se ejecutan por separado con otra identidad.
+
+- Se conservan las rutas originales bajo documentos, ordenes-oc y expedientes. El acceso de usuarios se valida con es_miembro antes de emitir enlaces o leer y cambiar archivos. Las operaciones internas se limitan a la empresa resuelta o a los expedientes.
+- La carga directa usa una autorización de diez minutos con tamaño y tipo firmados. S3 exige que la clave no exista. Si cambia el dominio, revisar los orígenes permitidos en el depósito.
+- Antes de cambiar de proveedor, comprobar los inventarios. Para volver a Supabase, sincronizar primero las altas, cambios y bajas de S3. No retirar originales ni bajar de plan hasta verificar la transferencia y la recuperación.
+- Pruebas específicas con `pnpm exec vitest run src/lib/archivos.test.ts`. La prueba real requiere PRUEBA_S3=1 y acceso al depósito de pruebas.
+
+---
+
 ## 2026-09-06 — MIPYME como requisito, y el enlace con Empresa que estaba congelado
 
 Pablo pidió poder agregar a una licitación requisitos que son documentos de la

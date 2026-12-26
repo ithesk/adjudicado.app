@@ -3,6 +3,7 @@
 // Con Gotenberg configurado devuelve PDF (previsualizable inline); sin él,
 // el .docx para descargar.
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { NextResponse } from "next/server";
 import { getMiembro } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
@@ -37,8 +38,7 @@ export async function POST(
   const { asignaciones } = (await req.json()) as { asignaciones: Asignacion[] };
 
   const supabase = await createClient();
-  const { data: archivo } = await supabase.storage
-    .from("documentos")
+  const { data: archivo } = await almacenPrivado(supabase, "documentos")
     .download(plantilla.archivo_original);
   if (!archivo) return NextResponse.json({ error: "No se pudo leer el archivo." }, { status: 500 });
 

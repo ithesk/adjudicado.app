@@ -1,5 +1,6 @@
 "use server";
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -583,8 +584,7 @@ export async function adjuntarDocumentoBitacora(
   const path = `${miembro.org_id}/${ordenId}/${randomUUID()}.${ext}`;
   const bytes = new Uint8Array(await archivo.arrayBuffer());
 
-  const { error: upErr } = await supabase.storage
-    .from("documentos")
+  const { error: upErr } = await almacenPrivado(supabase, "documentos")
     .upload(path, bytes, {
       contentType: archivo.type || "application/octet-stream",
     });
@@ -635,8 +635,7 @@ export async function subirDocumento(
   const path = `${miembro.org_id}/${ordenId}/${randomUUID()}.${ext}`;
   const bytes = new Uint8Array(await archivo.arrayBuffer());
 
-  const { error } = await supabase.storage
-    .from("documentos")
+  const { error } = await almacenPrivado(supabase, "documentos")
     .upload(path, bytes, {
       contentType: archivo.type || "application/octet-stream",
     });
@@ -689,7 +688,7 @@ export async function registrarDocumentoOrden(
   if (error) {
     // El archivo ya está arriba pero nadie lo referencia: se borra para no
     // dejar basura invisible en el almacenamiento.
-    await supabase.storage.from("documentos").remove([ruta]);
+    await almacenPrivado(supabase, "documentos").remove([ruta]);
     return `No se pudo registrar el documento: ${error.message}`;
   }
   refrescar(ordenId);
@@ -703,8 +702,7 @@ export async function urlFirmada(
 ): Promise<string | null> {
   if (isDemo()) return null;
   const supabase = await createClient();
-  const { data } = await supabase.storage
-    .from(bucket)
+  const { data } = await almacenPrivado(supabase, bucket)
     .createSignedUrl(path, 60 * 10);
   return data?.signedUrl ?? null;
 }

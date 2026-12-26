@@ -1,6 +1,7 @@
 // Capa de datos del constructor de plantillas. Mismo contrato de la casa:
 // lecturas con orgActivaLigera, mutaciones con getMiembro + org defensivo.
 
+import { archivos as almacenPrivado } from "@/lib/archivos";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { getMiembro, getUser, orgActivaLigera } from "@/lib/auth";
@@ -81,8 +82,7 @@ export async function crearPlantilla(
   const supabase = await createClient();
   const path = `${miembro.org_id}/plantillas/${randomUUID()}.docx`;
   const bytes = new Uint8Array(await archivo.arrayBuffer());
-  const { error: errSubida } = await supabase.storage
-    .from("documentos")
+  const { error: errSubida } = await almacenPrivado(supabase, "documentos")
     .upload(path, bytes, {
       contentType:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -101,7 +101,7 @@ export async function crearPlantilla(
     .select("id")
     .single();
   if (error) {
-    await supabase.storage.from("documentos").remove([path]);
+    await almacenPrivado(supabase, "documentos").remove([path]);
     if (error.code === "23505") {
       return {
         error: institucionId
@@ -172,8 +172,7 @@ export async function publicarPlantilla(id: string): Promise<string | null> {
   if (!plantilla) return "Plantilla no encontrada.";
   if (plantilla.asignaciones.length === 0) return "Asigna al menos una variable antes de guardar.";
 
-  const { data: original } = await supabase.storage
-    .from("documentos")
+  const { data: original } = await almacenPrivado(supabase, "documentos")
     .download(plantilla.archivo_original);
   if (!original) return "No se pudo leer el archivo original.";
 
@@ -189,8 +188,7 @@ export async function publicarPlantilla(id: string): Promise<string | null> {
   }
 
   const rutaTpl = plantilla.archivo_original.replace(/\.docx$/, "-tpl.docx");
-  const { error: errSubida } = await supabase.storage
-    .from("documentos")
+  const { error: errSubida } = await almacenPrivado(supabase, "documentos")
     .upload(rutaTpl, taggeado, {
       contentType:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -231,7 +229,7 @@ export async function eliminarPlantilla(id: string): Promise<string | null> {
     );
   }
   const rutas = [fila?.archivo_original, fila?.archivo_tpl].filter(Boolean) as string[];
-  if (rutas.length) await supabase.storage.from("documentos").remove(rutas);
+  if (rutas.length) await almacenPrivado(supabase, "documentos").remove(rutas);
   return null;
 }
 
@@ -265,8 +263,7 @@ export async function reemplazarArchivoPlantilla(
 
   const path = `${miembro.org_id}/plantillas/${randomUUID()}.docx`;
   const bytes = new Uint8Array(await archivo.arrayBuffer());
-  const { error: errSubida } = await supabase.storage
-    .from("documentos")
+  const { error: errSubida } = await almacenPrivado(supabase, "documentos")
     .upload(path, bytes, {
       contentType:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -284,13 +281,13 @@ export async function reemplazarArchivoPlantilla(
     .eq("id", id)
     .eq("org_id", miembro.org_id);
   if (error) {
-    await supabase.storage.from("documentos").remove([path]);
+    await almacenPrivado(supabase, "documentos").remove([path]);
     return `No se pudo reemplazar: ${error.message}`;
   }
 
   // El Word viejo ya no sirve a nadie.
   const viejos = [fila.archivo_original, fila.archivo_tpl].filter(Boolean) as string[];
-  if (viejos.length) await supabase.storage.from("documentos").remove(viejos);
+  if (viejos.length) await almacenPrivado(supabase, "documentos").remove(viejos);
 
   if (fila.institucion_id) {
     await registrarEventoEntidad(
@@ -355,11 +352,10 @@ export async function duplicarPlantillaParaEntidad(
   // Copia los archivos en storage para que la variante viva sola.
   const copiar = async (origen: string | null): Promise<string | null> => {
     if (!origen) return null;
-    const { data: archivo } = await supabase.storage.from("documentos").download(origen);
+    const { data: archivo } = await almacenPrivado(supabase, "documentos").download(origen);
     if (!archivo) return null;
     const destino = `${miembro.org_id}/plantillas/${randomUUID()}${origen.endsWith("-tpl.docx") ? "-tpl.docx" : ".docx"}`;
-    const { error: errSubida } = await supabase.storage
-      .from("documentos")
+    const { error: errSubida } = await almacenPrivado(supabase, "documentos")
       .upload(destino, new Uint8Array(await archivo.arrayBuffer()), {
         contentType:
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -387,8 +383,7 @@ export async function duplicarPlantillaParaEntidad(
     .select("id")
     .single();
   if (error) {
-    await supabase.storage
-      .from("documentos")
+    await almacenPrivado(supabase, "documentos")
       .remove([original, tpl].filter(Boolean) as string[]);
     if (error.code === "23505") {
       return { error: `${entidad.siglas ?? entidad.nombre} ya tiene su variante de ${base.codigo}.` };
